@@ -2432,11 +2432,7 @@ window.Quarto = {
   </ul></li>
   <li><a href="#temperature-and-restrictions" id="toc-temperature-and-restrictions" class="nav-link" data-scroll-target="#temperature-and-restrictions"><span class="header-section-number">5.4</span> Temperature and restrictions</a></li>
   </ul></li>
-  <li><a href="#conclusions" id="toc-conclusions" class="nav-link" data-scroll-target="#conclusions"><span class="header-section-number">6</span> Conclusions</a>
-  <ul class="collapse">
-  <li><a href="#in-plain-words" id="toc-in-plain-words" class="nav-link" data-scroll-target="#in-plain-words"><span class="header-section-number">6.1</span> In plain words</a></li>
-  <li><a href="#in-detail" id="toc-in-detail" class="nav-link" data-scroll-target="#in-detail"><span class="header-section-number">6.2</span> In detail</a></li>
-  </ul></li>
+  <li><a href="#conclusions" id="toc-conclusions" class="nav-link" data-scroll-target="#conclusions"><span class="header-section-number">6</span> Conclusions</a></li>
   <li><a href="#next-steps" id="toc-next-steps" class="nav-link" data-scroll-target="#next-steps"><span class="header-section-number">7</span> Next steps</a></li>
   <li><a href="#session-info" id="toc-session-info" class="nav-link" data-scroll-target="#session-info"><span class="header-section-number">8</span> Session info</a></li>
   <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references"><span class="header-section-number">9</span> References</a></li>
@@ -3937,99 +3933,21 @@ Figure 10: Fitted weekly cases by component in the four ABS with most cases, on
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb26"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Rate ratios with 95% intervals, by component and model</span></span>
-<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>COVARIATE <span class="ot">=</span> <span class="fu">c</span>(<span class="at">temp =</span> <span class="st">&quot;Temperature (per 5 °C)&quot;</span>, <span class="at">alarm =</span> <span class="st">&quot;State of alarm&quot;</span>,</span>
-<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>    <span class="at">work =</span> <span class="st">&quot;Non-essential work suspended&quot;</span>, <span class="at">bars =</span> <span class="st">&quot;Bars and restaurants closed&quot;</span>)</span>
-<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>rows <span class="ot">=</span> <span class="fu">paste0</span>(<span class="fu">rep</span>(<span class="fu">c</span>(<span class="st">&quot;ar.&quot;</span>, <span class="st">&quot;ne.&quot;</span>), <span class="at">each =</span> <span class="dv">4</span>), <span class="fu">names</span>(COVARIATE))</span>
-<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>rate_ratios <span class="ot">=</span> \(f) {</span>
-<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a>    x <span class="ot">=</span> <span class="fu">wald</span>(f, rows)[rows, ]</span>
-<span id="cb26-7"><a href="#cb26-7" aria-hidden="true" tabindex="-1"></a>    <span class="fu">setNames</span>(<span class="fu">sprintf</span>(<span class="st">&quot;%.2f (%.2f to %.2f)&quot;</span>, x[, <span class="dv">1</span>], x[, <span class="dv">2</span>], x[, <span class="dv">3</span>]), rows)</span>
-<span id="cb26-8"><a href="#cb26-8" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb26-9"><a href="#cb26-9" aria-hidden="true" tabindex="-1"></a><span class="co"># One association in words, for the boundary model</span></span>
-<span id="cb26-10"><a href="#cb26-10" aria-hidden="true" tabindex="-1"></a>say <span class="ot">=</span> \(r, rate) {</span>
-<span id="cb26-11"><a href="#cb26-11" aria-hidden="true" tabindex="-1"></a>    x <span class="ot">=</span> <span class="fu">wald</span>(fits_cov<span class="sc">$</span>Boundaries, rows)[r, ]</span>
-<span id="cb26-12"><a href="#cb26-12" aria-hidden="true" tabindex="-1"></a>    f <span class="ot">=</span> fits_cov<span class="sc">$</span>Boundaries</span>
-<span id="cb26-13"><a href="#cb26-13" aria-hidden="true" tabindex="-1"></a>    z <span class="ot">=</span> <span class="fu">coef</span>(f)[[r]] <span class="sc">/</span> <span class="fu">sqrt</span>(<span class="fu">diag</span>(<span class="fu">vcov</span>(f)))[[r]]</span>
-<span id="cb26-14"><a href="#cb26-14" aria-hidden="true" tabindex="-1"></a>    ci <span class="ot">=</span> <span class="fu">sprintf</span>(<span class="st">&quot;(%.2f, %.2f to %.2f; %s)&quot;</span>, x[<span class="dv">1</span>], x[<span class="dv">2</span>], x[<span class="dv">3</span>],</span>
-<span id="cb26-15"><a href="#cb26-15" aria-hidden="true" tabindex="-1"></a>        <span class="fu">p_text</span>(<span class="dv">2</span> <span class="sc">*</span> <span class="fu">pnorm</span>(<span class="sc">-</span><span class="fu">abs</span>(z))))</span>
-<span id="cb26-16"><a href="#cb26-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (x[<span class="dv">2</span>] <span class="sc">&lt;=</span> <span class="dv">1</span> <span class="sc">&amp;&amp;</span> x[<span class="dv">3</span>] <span class="sc">&gt;=</span> <span class="dv">1</span>) <span class="fu">paste</span>(rate, <span class="st">&quot;no clear change&quot;</span>, ci)</span>
-<span id="cb26-17"><a href="#cb26-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span> <span class="fu">sprintf</span>(<span class="st">&quot;%s %d%% %s %s&quot;</span>, rate, <span class="fu">round</span>(<span class="dv">100</span> <span class="sc">*</span> <span class="fu">abs</span>(<span class="dv">1</span> <span class="sc">-</span> x[<span class="dv">1</span>])),</span>
-<span id="cb26-18"><a href="#cb26-18" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> (x[<span class="dv">1</span>] <span class="sc">&lt;</span> <span class="dv">1</span>) <span class="st">&quot;lower&quot;</span> <span class="cf">else</span> <span class="st">&quot;higher&quot;</span>, ci)</span>
-<span id="cb26-19"><a href="#cb26-19" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb26-20"><a href="#cb26-20" aria-hidden="true" tabindex="-1"></a>fits_cov <span class="sc">|&gt;</span></span>
-<span id="cb26-21"><a href="#cb26-21" aria-hidden="true" tabindex="-1"></a>    <span class="fu">sapply</span>(\(f) <span class="fu">rate_ratios</span>(f)[rows]) <span class="sc">|&gt;</span></span>
-<span id="cb26-22"><a href="#cb26-22" aria-hidden="true" tabindex="-1"></a>    <span class="st">`</span><span class="at">rownames&lt;-</span><span class="st">`</span>(<span class="fu">paste0</span>(<span class="fu">rep</span>(<span class="fu">c</span>(<span class="st">&quot;Autoregressive λ: &quot;</span>, <span class="st">&quot;Neighbour φ: &quot;</span>),</span>
-<span id="cb26-23"><a href="#cb26-23" aria-hidden="true" tabindex="-1"></a>        <span class="at">each =</span> <span class="dv">4</span>), COVARIATE)) <span class="sc">|&gt;</span></span>
-<span id="cb26-24"><a href="#cb26-24" aria-hidden="true" tabindex="-1"></a>    knitr<span class="sc">::</span><span class="fu">kable</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb26"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Rate ratios of the four covariates on the autoregressive and neighbour rates</span></span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>rows <span class="ot">=</span> <span class="fu">paste0</span>(<span class="fu">rep</span>(<span class="fu">c</span>(<span class="st">&quot;ar.&quot;</span>, <span class="st">&quot;ne.&quot;</span>), <span class="at">each =</span> <span class="dv">4</span>), <span class="fu">c</span>(<span class="st">&quot;temp&quot;</span>, <span class="st">&quot;alarm&quot;</span>, <span class="st">&quot;work&quot;</span>, <span class="st">&quot;bars&quot;</span>))</span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a><span class="co"># One association in words, for the boundary model</span></span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>say <span class="ot">=</span> \(r, rate) {</span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a>    x <span class="ot">=</span> <span class="fu">wald</span>(fits_cov<span class="sc">$</span>Boundaries, rows)[r, ]</span>
+<span id="cb26-7"><a href="#cb26-7" aria-hidden="true" tabindex="-1"></a>    f <span class="ot">=</span> fits_cov<span class="sc">$</span>Boundaries</span>
+<span id="cb26-8"><a href="#cb26-8" aria-hidden="true" tabindex="-1"></a>    z <span class="ot">=</span> <span class="fu">coef</span>(f)[[r]] <span class="sc">/</span> <span class="fu">sqrt</span>(<span class="fu">diag</span>(<span class="fu">vcov</span>(f)))[[r]]</span>
+<span id="cb26-9"><a href="#cb26-9" aria-hidden="true" tabindex="-1"></a>    ci <span class="ot">=</span> <span class="fu">sprintf</span>(<span class="st">&quot;(%.2f, %.2f to %.2f; %s)&quot;</span>, x[<span class="dv">1</span>], x[<span class="dv">2</span>], x[<span class="dv">3</span>],</span>
+<span id="cb26-10"><a href="#cb26-10" aria-hidden="true" tabindex="-1"></a>        <span class="fu">p_text</span>(<span class="dv">2</span> <span class="sc">*</span> <span class="fu">pnorm</span>(<span class="sc">-</span><span class="fu">abs</span>(z))))</span>
+<span id="cb26-11"><a href="#cb26-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (x[<span class="dv">2</span>] <span class="sc">&lt;=</span> <span class="dv">1</span> <span class="sc">&amp;&amp;</span> x[<span class="dv">3</span>] <span class="sc">&gt;=</span> <span class="dv">1</span>) <span class="fu">paste</span>(rate, <span class="st">&quot;no clear change&quot;</span>, ci)</span>
+<span id="cb26-12"><a href="#cb26-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span> <span class="fu">sprintf</span>(<span class="st">&quot;%s %d%% %s %s&quot;</span>, rate, <span class="fu">round</span>(<span class="dv">100</span> <span class="sc">*</span> <span class="fu">abs</span>(<span class="dv">1</span> <span class="sc">-</span> x[<span class="dv">1</span>])),</span>
+<span id="cb26-13"><a href="#cb26-13" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> (x[<span class="dv">1</span>] <span class="sc">&lt;</span> <span class="dv">1</span>) <span class="st">&quot;lower&quot;</span> <span class="cf">else</span> <span class="st">&quot;higher&quot;</span>, ci)</span>
+<span id="cb26-14"><a href="#cb26-14" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
-<div class="cell-output-display">
-<table class="caption-top table table-sm table-striped small">
-<colgroup>
-<col style="width: 43%">
-<col style="width: 18%">
-<col style="width: 18%">
-<col style="width: 18%">
-</colgroup>
-<thead>
-<tr class="header">
-<th style="text-align: left;"></th>
-<th style="text-align: left;">Boundaries</th>
-<th style="text-align: left;">Trip orders</th>
-<th style="text-align: left;">Trip shares</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td style="text-align: left;">Autoregressive λ: Temperature (per 5 °C)</td>
-<td style="text-align: left;">0.81 (0.79 to 0.84)</td>
-<td style="text-align: left;">0.87 (0.84 to 0.89)</td>
-<td style="text-align: left;">0.84 (0.82 to 0.86)</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">Autoregressive λ: State of alarm</td>
-<td style="text-align: left;">0.54 (0.50 to 0.59)</td>
-<td style="text-align: left;">0.59 (0.55 to 0.63)</td>
-<td style="text-align: left;">0.58 (0.53 to 0.62)</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">Autoregressive λ: Non-essential work suspended</td>
-<td style="text-align: left;">0.85 (0.72 to 1.00)</td>
-<td style="text-align: left;">0.96 (0.84 to 1.10)</td>
-<td style="text-align: left;">0.96 (0.83 to 1.12)</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">Autoregressive λ: Bars and restaurants closed</td>
-<td style="text-align: left;">1.09 (0.98 to 1.20)</td>
-<td style="text-align: left;">1.08 (1.00 to 1.17)</td>
-<td style="text-align: left;">1.07 (0.96 to 1.19)</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">Neighbour φ: Temperature (per 5 °C)</td>
-<td style="text-align: left;">0.94 (0.88 to 1.00)</td>
-<td style="text-align: left;">0.78 (0.73 to 0.84)</td>
-<td style="text-align: left;">0.88 (0.82 to 0.93)</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">Neighbour φ: State of alarm</td>
-<td style="text-align: left;">0.55 (0.47 to 0.64)</td>
-<td style="text-align: left;">0.40 (0.34 to 0.46)</td>
-<td style="text-align: left;">0.46 (0.39 to 0.53)</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">Neighbour φ: Non-essential work suspended</td>
-<td style="text-align: left;">1.40 (1.07 to 1.84)</td>
-<td style="text-align: left;">1.20 (0.87 to 1.67)</td>
-<td style="text-align: left;">1.18 (0.85 to 1.64)</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">Neighbour φ: Bars and restaurants closed</td>
-<td style="text-align: left;">1.05 (0.84 to 1.31)</td>
-<td style="text-align: left;">1.09 (0.88 to 1.36)</td>
-<td style="text-align: left;">1.13 (0.88 to 1.44)</td>
-</tr>
-</tbody>
-</table>
-</div>
 </div>
 <p>Rate ratios in the boundary model, with 95% intervals and Wald p-values:</p>
 <ul>
@@ -4043,30 +3961,16 @@ Figure 10: Fitted weekly cases by component in the four ABS with most cases, on
 </section>
 <section id="conclusions" class="level1" data-number="6">
 <h1 data-number="6"><span class="header-section-number">6</span> Conclusions</h1>
-<section id="in-plain-words" class="level2" data-number="6.1">
-<h2 data-number="6.1" class="anchored" data-anchor-id="in-plain-words"><span class="header-section-number">6.1</span> In plain words</h2>
+<p>Each point gives the finding in plain words, with the main evidence in brackets.</p>
 <ul>
-<li><strong>Cases cluster.</strong> Areas with many cases tend to sit next to other areas with many cases, so cases in one area help predict cases in the areas around it.</li>
-<li><strong>Shared borders work best.</strong> Defining an area’s neighbours by the areas it borders explains and forecasts the weekly cases better than defining them by where its residents travel.</li>
-<li><strong>Most new cases follow earlier cases in the same area.</strong> In the boundary model, about 63% of the fitted cases are linked to past cases in the same area, 29% to past cases in neighbouring areas and the rest to neither.</li>
-<li><strong>Where people go hardly changed with the restrictions.</strong> Even under lockdown, 93% to 98% of each area’s most-visited places stayed the same, so one travel network describes the whole period.</li>
-<li><strong>Cities differ.</strong> City residents spread their trips over many places, not mainly next door, so the border and travel definitions disagree most in cities.</li>
-<li><strong>Restrictions and warm weather went with slower spread.</strong> A week fully under a state of alarm had about 46% fewer new cases per earlier case in the same area, and a week 5 °C warmer about 19% fewer. These are associations, not measured effects of the measures.</li>
+<li><strong>Cases cluster.</strong> Areas with many cases tend to sit next to other areas with many cases (Moran’s I 0.46, p &lt; 0.001).</li>
+<li><strong>Shared borders work best.</strong> Neighbours defined by shared borders explain and forecast the weekly cases better than neighbours defined by where residents travel, with or without temperature and restrictions in the model (AIC 224 to 350 points lower; better forecasts, both p = 0.001).</li>
+<li><strong>The closest neighbours matter most.</strong> An area’s influence on its neighbours falls quickly with distance: a second-ring neighbour gets much less weight than a next-door one (33% as much with boundaries).</li>
+<li><strong>Most new cases follow earlier cases in the same area.</strong> About 63% of the fitted cases are linked to past cases in the same area, 29% to past cases in neighbouring areas and the rest to neither (boundary model).</li>
+<li><strong>Travel patterns hardly changed with the restrictions.</strong> Even under lockdown, each area’s most-visited places stayed the same, so one travel network describes the whole period (93% to 98% the same in every phase; phase-specific networks fit worse).</li>
+<li><strong>Cities differ.</strong> City residents spread their trips over many places, not mainly next door, so the border and travel definitions disagree most in cities (57% of an urban area’s top destinations are adjacent, against 72% of a rural area’s; p &lt; 0.001).</li>
+<li><strong>Restrictions and warm weather went with slower spread.</strong> A week fully under a state of alarm had about 46% fewer new cases per earlier case in the same area, and a week 5 °C warmer about 19% fewer (both p &lt; 0.001). These are associations, not measured effects of the measures.</li>
 </ul>
-</section>
-<section id="in-detail" class="level2" data-number="6.2">
-<h2 data-number="6.2" class="anchored" data-anchor-id="in-detail"><span class="header-section-number">6.2</span> In detail</h2>
-<ol type="1">
-<li><strong>Boundaries fit best.</strong> AIC is 350 higher with trip orders and 224 higher with trip shares. The one-week-ahead logarithmic score is 4.092 with boundaries, against 4.103 with trip orders (p = 0.001) and 4.099 with trip shares (p = 0.001).</li>
-<li><strong>Boundary and trip orders overlap only partly.</strong> On average, 66% of an ABS’s order-1 neighbours are the same in both. This falls to 39% at order 3.</li>
-<li><strong>Boundaries and trips disagree most in urban ABS.</strong> 57% of an urban ABS’s order-1 trip neighbours are adjacent, against 72% of a rural ABS’s, and they take 38% of its trips, against 66% (both p &lt; 0.001).</li>
-<li><strong>One trip matrix is enough.</strong> Weights that switch with the restriction phase fit worse than one matrix for the whole period: AIC is 20 higher with trip shares and 28 higher with trip orders.</li>
-<li><strong>Neighbour weights fall with order.</strong> The decay d is 1.61 with boundaries and 1.23 with trip orders. At these values, an order-2 neighbour gets 33% of the weight of an order-1 neighbour with boundaries and 43% with trip orders.</li>
-<li><strong>The neighbour rate φ grows most with population with boundaries.</strong> The population exponent τ is 0.69 with boundaries, 0.30 with trip orders and 0.18 with trip shares.</li>
-<li><strong>The neighbour share depends on the neighbourhood.</strong> It is 28.6% with boundaries, 24.1% with trip orders and 27.6% with trip shares. Where it is lower, the autoregressive and endemic components take a larger share.</li>
-<li><strong>Temperature and restrictions improve every model.</strong> AIC falls by 2,071, 2,114 and 2,079 for boundaries, trip orders and trip shares. With covariates, boundaries still fit best.</li>
-</ol>
-</section>
 </section>
 <section id="next-steps" class="level1" data-number="7">
 <h1 data-number="7"><span class="header-section-number">7</span> Next steps</h1>

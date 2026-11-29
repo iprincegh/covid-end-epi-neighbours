@@ -1049,14 +1049,9 @@ data.frame(Model = names(fits), `AIC without` = sapply(fits, AIC),
 
 ```{r}
 #| label: covariate-effects
-# Rate ratios with 95% intervals, by component and model
-COVARIATE = c(temp = "Temperature (per 5 °C)", alarm = "State of alarm",
-	work = "Non-essential work suspended", bars = "Bars and restaurants closed")
-rows = paste0(rep(c("ar.", "ne."), each = 4), names(COVARIATE))
-rate_ratios = \(f) {
-	x = wald(f, rows)[rows, ]
-	setNames(sprintf("%.2f (%.2f to %.2f)", x[, 1], x[, 2], x[, 3]), rows)
-}
+# Rate ratios of the four covariates on the autoregressive and neighbour rates
+rows = paste0(rep(c("ar.", "ne."), each = 4), c("temp", "alarm", "work", "bars"))
+
 # One association in words, for the boundary model
 say = \(r, rate) {
 	x = wald(fits_cov$Boundaries, rows)[r, ]
@@ -1068,11 +1063,6 @@ say = \(r, rate) {
 	else sprintf("%s %d%% %s %s", rate, round(100 * abs(1 - x[1])),
 		if (x[1] < 1) "lower" else "higher", ci)
 }
-fits_cov |>
-	sapply(\(f) rate_ratios(f)[rows]) |>
-	`rownames<-`(paste0(rep(c("Autoregressive λ: ", "Neighbour φ: "),
-		each = 4), COVARIATE)) |>
-	knitr::kable()
 ```
 
 Rate ratios in the boundary model, with 95% intervals and Wald p-values:
@@ -1087,59 +1077,33 @@ weeks and are uncertain.
 
 # Conclusions
 
-## In plain words
+Each point gives the finding in plain words, with the main evidence in brackets.
 
-- **Cases cluster.** Areas with many cases tend to sit next to other areas with many cases, so cases in one area
-  help predict cases in the areas around it.
-- **Shared borders work best.** Defining an area's neighbours by the areas it borders explains and forecasts the
-  weekly cases better than defining them by where its residents travel.
-- **Most new cases follow earlier cases in the same area.** In the boundary model, about
+- **Cases cluster.** Areas with many cases tend to sit next to other areas with many cases (Moran's I
+  `r sprintf("%.2f", global$statistic)`, `r p_text(global$p.value)`).
+- **Shared borders work best.** Neighbours defined by shared borders explain and forecast the weekly cases better
+  than neighbours defined by where residents travel, with or without temperature and restrictions in the model (AIC
+  `r round(cmp["Trip shares", "AIC"] - cmp["Boundaries", "AIC"])` to
+  `r round(cmp["Trip orders", "AIC"] - cmp["Boundaries", "AIC"])` points lower; better forecasts, both
+  `r p_text(max(p_logs))`).
+- **The closest neighbours matter most.** An area's influence on its neighbours falls quickly with distance: a
+  second-ring neighbour gets much less weight than a next-door one
+  (`r round(100 * 2^-decay["Boundaries", 1])`% as much with boundaries).
+- **Most new cases follow earlier cases in the same area.** About
   `r round(shares["Boundaries", "Autoregressive"])`% of the fitted cases are linked to past cases in the same area,
-  `r round(shares["Boundaries", "Neighbour"])`% to past cases in neighbouring areas and the rest to neither.
-- **Where people go hardly changed with the restrictions.** Even under lockdown, `r min(stability[[3]])`% to
-  `r max(stability[[3]])`% of each area's most-visited places stayed the same, so one travel network describes the
-  whole period.
+  `r round(shares["Boundaries", "Neighbour"])`% to past cases in neighbouring areas and the rest to neither (boundary
+  model).
+- **Travel patterns hardly changed with the restrictions.** Even under lockdown, each area's most-visited places
+  stayed the same, so one travel network describes the whole period (`r min(stability[[3]])`% to
+  `r max(stability[[3]])`% the same in every phase; phase-specific networks fit worse).
 - **Cities differ.** City residents spread their trips over many places, not mainly next door, so the border and
-  travel definitions disagree most in cities.
+  travel definitions disagree most in cities (`r urban_rural[3, 3]`% of an urban area's top destinations are
+  adjacent, against `r urban_rural[1, 3]`% of a rural area's; `r p_text(max(p_adjacent, p_trips))`).
 - **Restrictions and warm weather went with slower spread.** A week fully under a state of alarm had about
   `r round(100 * (1 - wald(fits_cov$Boundaries, rows)["ar.alarm", 1]))`% fewer new cases per earlier case in the same
-  area, and a week 5 °C warmer about `r round(100 * (1 - wald(fits_cov$Boundaries, rows)["ar.temp", 1]))`% fewer.
-  These are associations, not measured effects of the measures.
-
-## In detail
-
-1. **`r best` fit best.** AIC is `r round(cmp["Trip orders", "AIC"] - cmp["Boundaries", "AIC"])` higher with trip
-   orders and `r round(cmp["Trip shares", "AIC"] - cmp["Boundaries", "AIC"])` higher with trip shares. The
-   one-week-ahead logarithmic score is `r sprintf("%.3f", mean(sc$Boundaries[, , "logs"]))` with boundaries,
-   against `r sprintf("%.3f", mean(sc[["Trip orders"]][, , "logs"]))` with trip orders (p =
-   `r sprintf("%.3f", p_logs[["Trip orders"]])`) and `r sprintf("%.3f", mean(sc[["Trip shares"]][, , "logs"]))`
-   with trip shares (p = `r sprintf("%.3f", p_logs[["Trip shares"]])`).
-2. **Boundary and trip orders overlap only partly.** On average, `r round(100 * overlap[1])`% of an ABS's order-1
-   neighbours are the same in both. This falls to `r round(100 * overlap[3])`% at order 3.
-3. **Boundaries and trips disagree most in urban ABS.** `r urban_rural[3, 3]`% of an urban ABS's order-1 trip
-   neighbours are adjacent, against `r urban_rural[1, 3]`% of a rural ABS's, and they take `r urban_rural[3, 4]`% of
-   its trips, against `r urban_rural[1, 4]`% (both `r p_text(max(p_adjacent, p_trips))`).
-4. **One trip matrix is enough.** Weights that switch with the restriction phase fit worse than one matrix for the
-   whole period: AIC is `r round(phase_aic[1, 3]) - round(phase_aic[1, 2])` higher with trip shares and
-   `r round(phase_aic[2, 3]) - round(phase_aic[2, 2])` higher with trip orders.
-5. **Neighbour weights fall with order.** The decay d is
-   `r sprintf("%.2f", decay["Boundaries", 1])` with boundaries and `r sprintf("%.2f", decay["Trip orders", 1])` with
-   trip orders. At these values, an order-2 neighbour gets
-   `r round(100 * 2^-decay["Boundaries", 1])`% of the weight of an order-1 neighbour with boundaries and
-   `r round(100 * 2^-decay["Trip orders", 1])`% with trip orders.
-6. **The neighbour rate φ grows most with population with `r tolower(names(which.max(sapply(fits, \(f) coef(f)[["ne.logpop"]]))))`.**
-   The population exponent τ is
-   `r sprintf("%.2f", coef(fits$Boundaries)[["ne.logpop"]])` with boundaries,
-   `r sprintf("%.2f", coef(fits[["Trip orders"]])[["ne.logpop"]])` with trip orders and
-   `r sprintf("%.2f", coef(fits[["Trip shares"]])[["ne.logpop"]])` with trip shares.
-7. **The neighbour share depends on the neighbourhood.** It is `r round(shares["Boundaries", "Neighbour"], 1)`% with
-   boundaries, `r round(shares["Trip orders", "Neighbour"], 1)`% with trip orders and
-   `r round(shares["Trip shares", "Neighbour"], 1)`% with trip shares. Where it is lower, the autoregressive and
-   endemic components take a larger share.
-8. **Temperature and restrictions `r if (all(gain > 0)) "improve every model" else "do not improve every model"`.**
-   AIC falls by `r knitr::combine_words(format(round(gain), big.mark = ","), oxford_comma = FALSE)` for boundaries, trip orders and
-   trip shares. With
-   covariates, `r tolower(best_cov)` `r if (best_cov == best) "still fit best" else "fit best"`.
+  area, and a week 5 °C warmer about `r round(100 * (1 - wald(fits_cov$Boundaries, rows)["ar.temp", 1]))`% fewer
+  (both `r p_text(max(2 * pnorm(-abs(coef(fits_cov$Boundaries)[c("ar.alarm", "ar.temp")] /
+  sqrt(diag(vcov(fits_cov$Boundaries)))[c("ar.alarm", "ar.temp")]))))`). These are associations, not measured effects of the measures.
 
 # Next steps
 
