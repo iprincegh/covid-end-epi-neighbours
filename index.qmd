@@ -65,6 +65,20 @@ out = \(f) file.path(Sys.getenv("INPUTS", "../slater/outputs"), f)
 theme_set(theme_minimal(base_size = 11) +
 	theme(panel.grid.minor = element_blank()))
 LONLAT = coord_sf(datum = st_crs(4326))
+
+# Shared axes: quarterly dates, and counts with a fixed step and separators
+QUARTERS = seq(as.Date("2020-04-01"), as.Date("2021-04-01"), by = "3 months")
+date_axis = \(...) scale_x_date(breaks = QUARTERS,
+	labels = scales::label_date("%b %Y"), ...)
+# Readable class labels: "0–50", "50–100", ..., "800 or more"
+classes = \(x, at, suffix = "") {
+	f = scales::label_comma()
+	lab = c(paste0(f(head(at, -2)), "–", f(at[-c(1, length(at))]), suffix),
+		paste0(f(at[length(at) - 1]), suffix, " or more"))
+	cut(x, at, labels = lab, include.lowest = TRUE)
+}
+count_axis = \(step, ...) scale_y_continuous(
+	breaks = scales::breaks_width(step), labels = scales::label_comma(), ...)
 COMPONENT = c(Endemic = "grey70", Autoregressive = "#3b6ea8",
 	Neighbour = "#e0913a")
 MODEL = c(Boundaries = "#3b6ea8", `Trip orders` = "#e0913a",
@@ -222,7 +236,7 @@ lines = list(
 		events$text), name = "Restrictions"),
 	scale_linetype_manual(values = setNames(ifelse(events$type == "start",
 		"solid", "dashed"), events$text), name = "Restrictions"),
-	scale_x_date(limits = window, expand = c(0, 0)))
+	date_axis(limits = window, expand = c(0, 0)))
 
 # Weekly cases per 100,000 in Catalunya as a whole: all cases over all residents
 regional = data.frame(date = dates, inc = colSums(Y) / sum(popv) * 1e5)
@@ -239,7 +253,9 @@ incidence = data.frame(id = rep(ids, 58), date = rep(dates, each = n),
 		guide = guide_legend(override.aes = list(alpha = 1, linewidth = 0.6))) +
 	ggnewscale::new_scale_colour() +
 	lines +
-	scale_y_sqrt() +
+	scale_y_continuous(transform = "sqrt",
+		breaks = c(0, 100, 400, 900, 1600, 2500),
+		labels = scales::label_comma()) +
 	labs(x = NULL, y = "Cases per 100,000\n(square root scale)") +
 	theme(axis.text.x = element_blank())
 
@@ -249,6 +265,7 @@ trips_plot = mobility |>
 	lines +
 	geom_line(linewidth = 0.7) +
 	geom_point(size = 0.8) +
+	scale_y_continuous(breaks = scales::breaks_width(2.5)) +
 	labs(x = NULL, y = "Trips out of ABS\n(millions a day)")
 
 # Lowest week of trips, and the range of trips during the two later waves
@@ -287,18 +304,18 @@ series = \(x, v, w, label) x |>
 	scale_linetype_manual(values = c(start = "solid", end = "dashed")) +
 	geom_line(colour = "grey30") +
 	geom_point(data = x[w, ], size = 2.5) +
-	scale_x_date(limits = window, expand = c(0, 0)) +
+	date_axis(limits = window, expand = c(0, 0)) +
+	scale_y_continuous(labels = scales::label_comma()) +
 	labs(x = NULL, y = label)
 
 frame = \(w) {
 	map = abs |>
-		mutate(cases = cut(incidence_w[w, ], CASES_AT, include.lowest = TRUE,
-			dig.lab = 5)) |>
+		mutate(cases = classes(incidence_w[w, ], CASES_AT)) |>
 		ggplot() +
 		geom_sf(aes(fill = cases), colour = "white", linewidth = 0.05,
 			show.legend = TRUE) +
 		scale_fill_brewer(palette = "YlOrRd", drop = FALSE) +
-		labs(fill = "Cases per\n100,000") +
+		labs(fill = "Cases per\n100,000\nin the week") +
 		theme_void()
 	cases_week = series(regional, "inc", w, "Cases per 100,000\nin Catalunya") +
 		theme(axis.text.x = element_blank())
@@ -351,6 +368,9 @@ scatter = data.frame(cum = cum, lag = spdep::lag.listw(lw, cum),
 	geom_hline(yintercept = mean(cum), colour = "grey60") +
 	geom_point(size = 1.2) +
 	scale_colour_manual(values = CLUSTER, na.value = "grey75", guide = "none") +
+	scale_x_continuous(breaks = scales::breaks_width(5000),
+		labels = scales::label_comma()) +
+	count_axis(2000) +
 	labs(x = "Cases per 100,000 in the ABS",
 		y = "Mean of its neighbours")
 
@@ -835,6 +855,9 @@ predictions |>
 	scale_colour_manual(values = MODEL, aesthetics = c("colour", "fill"),
 		guide = "none") +
 	scale_shape_manual(values = 16) +
+	scale_x_date(breaks = seq(as.Date("2021-01-01"), as.Date("2021-04-01"),
+		by = "month"), labels = scales::label_date("%b %Y")) +
+	count_axis(5000) +
 	labs(title = "Catalunya: one-week-ahead forecasts of weekly cases",
 		x = NULL, y = "Cases a week", shape = NULL) +
 	theme(legend.position = "top")
@@ -953,6 +976,8 @@ cs |>
 	facet_wrap(~model, ncol = 1) +
 	scale_fill_manual(values = COMPONENT) +
 	scale_shape_manual(values = 16) +
+	date_axis() +
+	count_axis(10000) +
 	labs(title = "Catalunya: fitted weekly cases by component",
 		x = NULL, y = "Cases a week", fill = NULL, shape = NULL) +
 	theme(legend.position = "top")
@@ -970,15 +995,14 @@ neighbour_share = \(m) 100 * colSums(m$Neighbour) / colSums(m$mean)
 cs |>
 	lapply(\(m) mutate(abs, share = neighbour_share(m))) |>
 	bind_rows(.id = "model") |>
-	mutate(share = cut(share, c(0, 10, 20, 30, 40, 60, 100),
-		include.lowest = TRUE)) |>
+	mutate(share = classes(share, c(0, 10, 20, 30, 40, 50, 100), "%")) |>
 	ggplot() +
 	geom_sf(aes(fill = share), colour = "white", linewidth = 0.05) +
 	facet_wrap(~model) +
 	LONLAT +
 	scale_fill_brewer(palette = "Oranges", drop = FALSE) +
 	labs(title = "Catalunya: neighbour share of fitted cases by ABS",
-		fill = "Share (%)")
+		fill = "Neighbour share")
 ```
 
 ### The four ABS with most cases
@@ -1001,6 +1025,7 @@ cs |>
 	geom_point(data = observed_top, aes(shape = "Observed cases"),
 		size = 0.3) +
 	facet_grid(model ~ abs) +
+	count_axis(100) +
 	scale_x_date(breaks = as.Date(c("2020-07-01", "2021-01-01")),
 		date_labels = "%b %y") +
 	scale_fill_manual(values = COMPONENT) +
