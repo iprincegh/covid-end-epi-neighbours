@@ -103,6 +103,9 @@ wald = \(f, exp_names) {
 	x
 }
 
+# p-value in words: "p < 0.001" or "p = 0.014"
+p_text = \(p) if (p < 0.001) "p < 0.001" else sprintf("p = %.3f", p)
+
 # Components of one fit as a long table, for the ABS in cols
 long = \(m, cols = seq_len(n)) names(COMPONENT) |>
 	lapply(\(p) data.frame(component = p,
@@ -333,6 +336,8 @@ Before fitting, we check whether incidence clusters in space, which is what a ne
 cum = rowSums(Y) / popv * 1e5
 lw = spdep::mat2listw((a > 0) * 1, style = "W")
 local = spdep::localmoran_perm(cum, lw, nsim = 9999, iseed = 1)
+set.seed(1)
+global = spdep::moran.mc(cum, lw, nsim = 9999)
 cluster = spdep::hotspot(local, Prname = "Pr(z != E(Ii)) Sim", cutoff = 0.05,
 	p.adjust = "fdr", droplevels = FALSE)
 CLUSTER = c(`High-High` = "#b2182b", `Low-Low` = "#2166ac",
@@ -370,8 +375,8 @@ scatter + cluster_map() + cluster_map(high) +
 		subtitle = "Right: zoom to the high-high cores")
 ```
 
-Cumulative incidence clusters between adjacent ABS: global Moran's I is
-`r sprintf("%.2f", spdep::moran.test(cum, lw)$estimate[[1]])`. Local Moran's I [@pebesma2023] finds
+Cumulative incidence clusters between adjacent ABS: global Moran's I is `r sprintf("%.2f", global$statistic)`
+(permutation test, `r p_text(global$p.value)`). Local Moran's I [@pebesma2023] finds
 `r sum(cluster == "High-High", na.rm = TRUE)` high-high and `r sum(cluster == "Low-Low", na.rm = TRUE)` low-low
 cores, ABS whose incidence and that of their neighbours are both above or both below the mean. The high-high cores
 are `r paste(abs$name[which(cluster == "High-High")], collapse = ", ")`. The low-low cores lie mostly along the
@@ -484,7 +489,7 @@ knitr::kable(stability)
 The table gives the share of an ABS's neighbours at each order that are the same in a phase as over the whole period.
 An ABS's most-visited destinations hardly change: `r min(stability[[3]])`% to `r max(stability[[3]])`% of order-1
 neighbours stay the same in every phase, the lowest when non-essential work was suspended. One matrix for the whole
-period is therefore a fair summary, and weights that switch with the phase do not improve the fit (Section 5.1.2).
+period is therefore a fair summary.
 
 ## Urban and rural ABS
 
@@ -499,6 +504,12 @@ setting = cut(density, quantile(density, 0:3 / 3), include.lowest = TRUE,
 
 # Trip neighbours that are also boundary neighbours, and the trips they take
 order1_trips = sapply(1:n, \(j) sum(trips[j, mob[j, ] == 1]) / sum(trips[j, ]))
+# Urban against rural ABS, rank-sum tests on the two shares
+adjacent1 = sapply(1:n, \(j) mean(geo[j, mob[j, ] == 1] == 1))
+p_adjacent = wilcox.test(adjacent1[setting == "Urban"],
+	adjacent1[setting == "Rural"])$p.value
+p_trips = wilcox.test(order1_trips[setting == "Urban"],
+	order1_trips[setting == "Rural"])$p.value
 urban_rural = data.frame(Setting = levels(setting),
 		`People per km² (median)` = round(tapply(density, setting, median)),
 		`Order-1 trip neighbours also adjacent (%)` = sapply(levels(setting),
@@ -536,7 +547,8 @@ setting_map() + setting_map(urban) +
 	plot_annotation(title = "Catalunya: rural and urban ABS")
 ```
 
-Boundaries and trips disagree most in urban ABS. Rural ABS send most of their trips to a few destinations, mostly
+Boundaries and trips disagree most in urban ABS (rank-sum tests against rural ABS: `r p_text(p_adjacent)` for the
+adjacent share, `r p_text(p_trips)` for the share of trips). Rural ABS send most of their trips to a few destinations, mostly
 adjacent ones. Urban ABS spread their trips over many destinations, and fewer of their closest trip neighbours share a
 border with them.
 
@@ -749,11 +761,11 @@ profile = sapply(grid, \(dd) {
 	P = lapply(phase_orders, powerlaw, dd = dd)
 	as.numeric(logLik(fit_weights(by_week(\(p) P[[p]]))))
 })
-data.frame(Neighbours = c("Trip shares", "Trip orders"),
-		`One matrix` = sapply(fits[c("Trip shares", "Trip orders")], AIC),
-		`By phase` = c(AIC(shares_phase), -2 * max(profile) + 2 * 7),
-		check.names = FALSE) |>
-	knitr::kable(digits = 0, row.names = FALSE)
+phase_aic = data.frame(Neighbours = c("Trip shares", "Trip orders"),
+	`One matrix` = sapply(fits[c("Trip shares", "Trip orders")], AIC),
+	`By phase` = c(AIC(shares_phase), -2 * max(profile) + 2 * 7),
+	check.names = FALSE)
+knitr::kable(phase_aic, digits = 0, row.names = FALSE)
 ```
 
 ### One-week-ahead forecasts
@@ -1027,7 +1039,10 @@ rate_ratios = \(f) {
 # One association in words, for the boundary model
 say = \(r, rate) {
 	x = wald(fits_cov$Boundaries, rows)[r, ]
-	ci = sprintf("(%.2f, %.2f to %.2f)", x[1], x[2], x[3])
+	f = fits_cov$Boundaries
+	z = coef(f)[[r]] / sqrt(diag(vcov(f)))[[r]]
+	ci = sprintf("(%.2f, %.2f to %.2f; %s)", x[1], x[2], x[3],
+		p_text(2 * pnorm(-abs(z))))
 	if (x[2] <= 1 && x[3] >= 1) paste(rate, "no clear change", ci)
 	else sprintf("%s %d%% %s %s", rate, round(100 * abs(1 - x[1])),
 		if (x[1] < 1) "lower" else "higher", ci)
@@ -1039,7 +1054,7 @@ fits_cov |>
 	knitr::kable()
 ```
 
-Rate ratios in the boundary model, with 95% intervals:
+Rate ratios in the boundary model, with 95% intervals and Wald p-values:
 
 - **Temperature, 5 °C warmer**: `r say("ar.temp", "λ")`, `r say("ne.temp", "φ")`.
 - **State of alarm**: `r say("ar.alarm", "λ")`, `r say("ne.alarm", "φ")`.
@@ -1098,12 +1113,12 @@ weeks and are uncertain.
    AIC falls by `r knitr::combine_words(format(round(gain), big.mark = ","), oxford_comma = FALSE)` for boundaries, trip orders and
    trip shares. With
    covariates, `r tolower(best_cov)` `r if (best_cov == best) "still fit best" else "fit best"`.
-7. **Trip neighbours hardly change across restriction phases.** `r min(stability[[3]])`% to
-   `r max(stability[[3]])`% of order-1 trip neighbours stay the same in every phase, and weights that switch with the
-   phase fit worse than one matrix.
+7. **One trip matrix is enough.** Weights that switch with the restriction phase fit worse than one matrix for the
+   whole period: AIC is `r round(phase_aic[1, 3]) - round(phase_aic[1, 2])` higher with trip shares and
+   `r round(phase_aic[2, 3]) - round(phase_aic[2, 2])` higher with trip orders.
 8. **Boundaries and trips disagree most in urban ABS.** `r urban_rural[3, 3]`% of an urban ABS's order-1 trip
    neighbours are adjacent, against `r urban_rural[1, 3]`% of a rural ABS's, and they take `r urban_rural[3, 4]`% of
-   its trips, against `r urban_rural[1, 4]`%.
+   its trips, against `r urban_rural[1, 4]`% (both `r p_text(max(p_adjacent, p_trips))`).
 
 # Next steps
 
