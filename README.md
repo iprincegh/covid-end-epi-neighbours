@@ -7,7 +7,7 @@ split between the endemic, autoregressive and neighbour components.
 
 **Report:** <https://iprincegh.github.io/covid-end-epi-neighbours/>
 
-![Weekly cases per 100,000 by ABS, with the trips out of all ABS below](animation.gif)
+![Weekly cases per 100,000 by ABS, with the trips out of all ABS below](cases_trips.gif)
 
 ## Data
 
