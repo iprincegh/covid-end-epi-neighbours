@@ -9,6 +9,16 @@ format:
     code-fold: true
     embed-resources: true
     lightbox: auto
+    include-in-header:
+      text: |
+        <meta property="og:title" content="Neighbours by boundaries or by trips">
+        <meta property="og:description" content="Endemic-epidemic models of COVID-19 in Catalunya's 374 health areas, with neighbours by shared borders or by trips.">
+        <meta property="og:image" content="https://iprincegh.github.io/covid-end-epi-neighbours/thumbnail.png">
+        <meta property="og:image:width" content="1200">
+        <meta property="og:image:height" content="630">
+        <meta property="og:url" content="https://iprincegh.github.io/covid-end-epi-neighbours/">
+        <meta property="og:type" content="article">
+        <meta name="twitter:card" content="summary_large_image">
 bibliography: references.bib
 execute:
   warning: false
